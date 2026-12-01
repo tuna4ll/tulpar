@@ -1,9 +1,9 @@
 #! /bin/sh
 
 version=0.1.0git
-revision=1
+revision=2
 git_url="https://github.com/tuna4ll/wayhoe.git"
-commit=c50bf2341aec0791f110676b2de93134d136d1e4
+commit=7b645a718a9057f30d929d5c8e0b6d740f80b667
 source_allow_network=yes
 source_hostdeps="rust"
 hostdeps="gcc pkg-config rust"
@@ -13,21 +13,6 @@ deps="core-libs wayland libxkbcommon xkeyboard-config libinput libudev-zero seat
 
 prepare() {
     CARGO_HOME="${source_dir}/.jinx-cargo-home" cargo fetch --locked
-
-    # Tulpar's defaults, for users with no config.toml: its apps in the Dock
-    # (one that is not installed would still show, with a generic icon),
-    # kitty for Super+Return, the US layout the consoles and X use, and the
-    # icon and cursor themes it has.
-    sed -i '/^            dock: \[$/,/^            \]$/c\
-            dock: ["kitty", "wayhoe-files", "wayhoe-settings"]
-            s|^            keyboard_layout: "tr"\.into(),|            keyboard_layout: "us".into(),|
-            s|^            icon_theme: "WhiteSur"\.into(),|            icon_theme: "AdwaitaLegacy".into(),|
-            s|^            cursor_theme: "WhiteSur-cursors"\.into(),|            cursor_theme: "Adwaita".into(),|
-            s|^            terminal: "konsole"\.into(),|            terminal: "kitty".into(),|' src/config.rs
-    for _default in 'dock: \["kitty", "wayhoe-files"' 'keyboard_layout: "us"' 'icon_theme: "AdwaitaLegacy"' \
-        'cursor_theme: "Adwaita"' 'terminal: "kitty"'; do
-        grep -q "${_default}" src/config.rs || { echo "wayhoe: ${_default} not set" >&2; exit 1; }
-    done
 }
 
 build() {
@@ -88,6 +73,17 @@ package() {
 auth     required pam_unix.so nullok
 account  required pam_unix.so
 PAM
+
+    # Tulpar's defaults, under each user's own config.toml: its apps in the
+    # Dock, kitty for Super+Return, the US layout the consoles and X use, and
+    # the icon and cursor themes it has.
+    install -Dm644 /dev/stdin "${dest_dir}"/etc/xdg/wayhoe/config.toml <<'CONFIG'
+dock = ["kitty", "wayhoe-files", "wayhoe-settings"]
+terminal = "kitty"
+keyboard_layout = "us"
+icon_theme = "AdwaitaLegacy"
+cursor_theme = "Adwaita"
+CONFIG
 
     install -Dm644 "${source_dir}"/config.example.toml \
         "${dest_dir}${prefix}"/share/doc/wayhoe/config.example.toml
